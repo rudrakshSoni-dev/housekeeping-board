@@ -111,13 +111,13 @@ DESIGN.md      visual design;  PLAN.md  the build plan
 
 ## Deploy
 
-One Docker web service plus a Postgres database. [render.yaml](render.yaml) describes it for Render.
+[render.yaml](render.yaml) describes a Docker web service and a Postgres database, both on Render's free plan and in the same region.
 
-1. Create a free Postgres database (for example on Neon) and copy its connection string.
-2. On Render, create a Blueprint from this repo. Set `DATABASE_URL` and `ANTHROPIC_API_KEY` when asked.
-3. The app creates its tables and seeds 10 rooms and 4 cleaners on first start. It never reseeds a database that has data.
+1. On Render, choose **New → Blueprint** and pick this repo.
+2. Enter `ANTHROPIC_API_KEY` when asked. The database URL is wired up automatically.
+3. On first start the app creates its tables and seeds 10 rooms and 4 cleaners. It never reseeds a database that already has data.
 
-Free web services sleep when idle, and the first visit after that takes about a minute. An uptime pinger on `/api/health` every 10 minutes keeps it awake.
+Free limits to know about: the web service sleeps after 15 idle minutes, and the next visit takes about a minute. An uptime pinger on `/api/health` every 10 minutes keeps it awake. The free database expires 30 days after it is created.
 
 ## Trade-offs and limits
 

@@ -1,12 +1,21 @@
-# Render blueprint: one Docker web service. Database and API key are set in the dashboard.
+# Render blueprint: one Docker web service and a Postgres database, in the same region.
+# Only ANTHROPIC_API_KEY is entered by hand, in the dashboard (sync: false keeps it out of git).
 services:
   - type: web
     name: housekeeping
     runtime: docker
     plan: free
+    region: oregon
     healthCheckPath: /api/health
     envVars:
-      - key: DATABASE_URL # Postgres connection string, e.g. from Neon
-        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: housekeeping-db
+          property: connectionString
       - key: ANTHROPIC_API_KEY
         sync: false
+
+databases:
+  - name: housekeeping-db
+    plan: free
+    region: oregon
