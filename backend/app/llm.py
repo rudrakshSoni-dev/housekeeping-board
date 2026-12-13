@@ -3,15 +3,18 @@
 This module only asks. It doesn't decide anything: guest_requests.py checks the
 answer against the room list and the guest's own words before anything reaches
 the board.
+
+Uses the Gemini API (free tier) through Google's google-genai SDK. The key is
+read from GEMINI_API_KEY (or GOOGLE_API_KEY).
 """
 
 import os
-from typing import Literal
+from typing import Any, Literal
 
-import anthropic
-from pydantic import BaseModel, Field
+from google import genai
+from pydantic import BaseModel, Field, ValidationError
 
-MODEL = os.environ.get("LLM_MODEL", "claude-opus-5-5")
+MODEL = os.environ.get("LLM_MODEL", "gemini-3.8-flash")
 
 
 class Item(BaseModel):
@@ -47,35 +50,52 @@ class LLMError(Exception):
     """The model gave no usable answer. The request goes to staff review."""
 
 
-def _client() -> anthropic.Anthropic:
-    # Short timeout and one retry: the guest is waiting, and on failure staff review it anyway.
-    return anthropic.Anthropic(timeout=30.0, max_retries=1)
+def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
+    """Gemini takes a subset of JSON Schema, so replace $ref links with the definitions."""
+    defs = schema.get("$defs", {})
+
+    def resolve(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return resolve(defs[node["$ref"].split("/")[-1]])
+            return {k: resolve(v) for k, v in node.items() if k != "$defs"}
+        if isinstance(node, list):
+            return [resolve(v) for v in node]
+        return node
+
+    return resolve(schema)
+
+
+SCHEMA = _inline_refs(Parsed.model_json_schema())
+
+
+def _client() -> genai.Client:
+    # One retry: the guest is waiting, a free-tier quota error won't clear in seconds,
+    # and on failure staff review the request anyway.
+    return genai.Client(http_options={"retry_options": {"attempts": 2}})
 
 
 def parse_guest_request(text: str, room_hint: str | None) -> Parsed:
+    if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
+        raise LLMError("The AI service isn't set up on this server.")
+
     prompt = f"Room field: {room_hint or '(left blank)'}\n<guest_message>\n{text}\n</guest_message>"
     try:
-        response = _client().beta.messages.parse(
+        interaction = _client().interactions.create(
             model=MODEL,
-            max_tokens=4096,
-            system=SYSTEM,
-            messages=[{"role": "user", "content": prompt}],
-            output_format=Parsed,
-            output_config={"effort": "low"},
-            # On a safety decline, the API retries on a recommended fallback model.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            system_instruction=SYSTEM,
+            input=prompt,
+            response_format={"type": "text", "mime_type": "application/json", "schema": SCHEMA},
+            generation_config={"thinking_level": "low", "max_output_tokens": 4096},
+            store=False,  # don't keep guests' words on Google's side after answering
+            timeout=30.0,
         )
-    except anthropic.AnthropicError as exc:
+    except Exception as exc:  # the SDK's interaction errors aren't public; any failure means review
         raise LLMError(f"The AI service didn't answer ({type(exc).__name__}).") from exc
-    except TypeError as exc:
-        if "authentication" not in str(exc):
-            raise
-        # The SDK raises this at request time when no API key is configured.
-        raise LLMError("The AI service isn't set up on this server.") from exc
 
-    if response.stop_reason == "refusal":
-        raise LLMError("The AI service declined to read this message.")
-    if response.parsed_output is None:
-        raise LLMError(f"The AI service gave no usable answer (stopped: {response.stop_reason}).")
-    return response.parsed_output
+    if interaction.status != "completed" or not interaction.output_text:
+        raise LLMError(f"The AI service gave no usable answer (status: {interaction.status}).")
+    try:
+        return Parsed.model_validate_json(interaction.output_text)
+    except ValidationError as exc:
+        raise LLMError("The AI service's answer didn't match the expected format.") from exc

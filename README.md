@@ -13,15 +13,15 @@ cd backend && uv run uvicorn app.main:app --reload     # API on :8000, SQLite fi
 cd frontend && npm install && npm run dev              # board on :5173, proxies /api to :8000
 ```
 
-The guest-request feature needs Anthropic credentials (`ant auth login`, or set `ANTHROPIC_API_KEY`). Without them the app still works: every guest request lands in the review queue with the reason "The AI service isn't set up on this server."
+The guest-request feature needs a Gemini API key: create one for free in Google AI Studio and set `GEMINI_API_KEY`. Without it the app still works: every guest request lands in the review queue with the reason "The AI service isn't set up on this server."
 
 Or as one container, the way it is deployed:
 
 ```bash
-docker build -t housekeeping . && docker run -p 8000:8000 -e ANTHROPIC_API_KEY=... housekeeping
+docker build -t housekeeping . && docker run -p 8000:8000 -e GEMINI_API_KEY=... housekeeping
 ```
 
-Tests (20, about 2 seconds; the LLM is replaced with a stub):
+Tests (26, a few seconds; the LLM is stubbed and Gemini's HTTP is mocked, so no key is needed):
 
 ```bash
 cd backend && uv run pytest
@@ -44,7 +44,7 @@ All of this lives in one function, `transition()` in [backend/app/rooms.py](back
 [backend/app/guest_requests.py](backend/app/guest_requests.py), [backend/app/llm.py](backend/app/llm.py)
 
 1. **The raw text is saved first**, before the model is called. Whatever happens next, the request exists.
-2. The model (`claude-opus-5-5`, low effort) returns a **typed object** through structured outputs: a room number and a list of items. Each item is a `task` or a `note` and carries a `quote`, the guest's exact words it came from.
+2. The model (Gemini `gemini-3.8-flash` on the free tier; `LLM_MODEL` overrides it) returns **JSON constrained to a schema**, which Pydantic then validates into a typed object: a room number and a list of items. Each item is a `task` or a `note` and carries a `quote`, the guest's exact words it came from.
 3. **Code checks the answer.** The request goes to review, with the reason, if:
    - the room is missing or doesn't exist;
    - the room field and the message disagree;
@@ -56,7 +56,9 @@ All of this lives in one function, `transition()` in [backend/app/rooms.py](back
 
 The **review queue** appears as a banner on the board. It shows the guest's words exactly as written, why the request is there and the model's suggestion. Staff fix the room or items and confirm, or close it with **Nothing to do**.
 
-The key stays on the server. The public link is protected by a 500-character limit, 5 requests a minute per device and 300 model calls a day in total. Set a spend limit on the key as well.
+The key stays on the server. The public link is protected by a 500-character limit, 5 requests a minute per device and 300 model calls a day in total, which keeps it inside Gemini's free quota.
+
+On Gemini's free tier, Google may use the text it receives to improve its products. That's fine for this demo's made-up data, but a real hotel would use a paid key, where it doesn't.
 
 ### Booking events (stretch)
 
@@ -114,7 +116,7 @@ DESIGN.md      visual design;  PLAN.md  the build plan
 [render.yaml](render.yaml) describes a Docker web service and a Postgres database, both on Render's free plan and in the same region.
 
 1. On Render, choose **New → Blueprint** and pick this repo.
-2. Enter `ANTHROPIC_API_KEY` when asked. The database URL is wired up automatically.
+2. Enter `GEMINI_API_KEY` when asked. The database URL is wired up automatically.
 3. On first start the app creates its tables and seeds 10 rooms and 4 cleaners. It never reseeds a database that already has data.
 
 Free limits to know about: the web service sleeps after 15 idle minutes, and the next visit takes about a minute. An uptime pinger on `/api/health` every 10 minutes keeps it awake. The free database expires 30 days after it is created.

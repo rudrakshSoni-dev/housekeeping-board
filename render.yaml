@@ -1,5 +1,5 @@
 # Render blueprint: one Docker web service and a Postgres database, in the same region.
-# Only ANTHROPIC_API_KEY is entered by hand, in the dashboard (sync: false keeps it out of git).
+# Only GEMINI_API_KEY is entered by hand, in the dashboard (sync: false keeps it out of git).
 services:
   - type: web
     name: housekeeping
@@ -12,7 +12,7 @@ services:
         fromDatabase:
           name: housekeeping-db
           property: connectionString
-      - key: ANTHROPIC_API_KEY
+      - key: GEMINI_API_KEY # free key from Google AI Studio
         sync: false
 
 databases:
