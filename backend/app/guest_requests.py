@@ -208,7 +208,10 @@ def resolve_guest_request(request_id: int, body: ResolveIn, db: DB):
         raise HTTPException(404, f"Guest request {request_id} doesn't exist.")
     if gr.status not in REVIEWABLE:
         raise Conflict(f"Guest request {request_id} has already been handled.")
-    room = get_room(db, body.room_number.strip())
+    room_number = normalise_room(body.room_number)
+    if body.items and room_number is None:
+        raise HTTPException(422, "room_number: Choose a room for these items.")
+    room = get_room(db, room_number) if room_number else None
 
     claimed = db.execute(
         update(GuestRequest)
@@ -217,7 +220,8 @@ def resolve_guest_request(request_id: int, body: ResolveIn, db: DB):
     )
     if claimed.rowcount != 1:
         raise Conflict(f"Guest request {request_id} has already been handled.")
-    _add_items(db, gr, room.number, body.items)
+    if room is not None:
+        _add_items(db, gr, room.number, body.items)
     db.commit()
     db.refresh(gr)
     return gr

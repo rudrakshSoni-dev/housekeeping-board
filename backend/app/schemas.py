@@ -1,10 +1,10 @@
 """Request and response shapes for the API."""
 
 import re
-from datetime import datetime
-from typing import Literal
+from datetime import UTC, datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 RoomStatus = Literal["occupied", "dirty", "ready"]
 
@@ -13,6 +13,10 @@ def normalise_room(value: str | None) -> str | None:
     """'Room 101', '#101' and ' 101 ' all mean room 101."""
     value = re.sub(r"^\s*(room|rm)?\s*#?\s*", "", value or "", flags=re.IGNORECASE).strip()
     return value or None
+
+
+# Stored as naive UTC; sent with the zone so browsers convert to local time.
+UTCDateTime = Annotated[datetime, AfterValidator(lambda d: d.replace(tzinfo=d.tzinfo or UTC))]
 
 
 class Out(BaseModel):
@@ -31,14 +35,14 @@ class TaskOut(Out):
     status: Literal["open", "done"]
     assignee: StaffOut | None
     guest_request_id: int | None
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 class NoteOut(Out):
     id: int
     text: str
     guest_request_id: int | None
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 class RoomOut(Out):
@@ -78,7 +82,7 @@ class GuestRequestOut(Out):
     status: Literal["received", "needs_review", "processed", "resolved"]
     review_reason: str | None
     suggestion: dict | None = Field(validation_alias="llm_output")
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 class ItemIn(BaseModel):
@@ -87,7 +91,7 @@ class ItemIn(BaseModel):
 
 
 class ResolveIn(BaseModel):
-    room_number: str
+    room_number: str | None = None  # required when there are items
     items: list[ItemIn]  # empty means "nothing to do": the request is closed without items
 
 

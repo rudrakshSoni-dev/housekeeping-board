@@ -109,6 +109,18 @@ def test_staff_resolve_a_request_once(client, model):
     assert again.status_code == 409
 
 
+def test_staff_can_close_a_request_with_nothing_to_do(client, model):
+    model.answer = llm.LLMError("down")
+    request = send(client, text="hello?", room_hint=None)
+    url = f"/api/guest-requests/{request['id']}/resolve"
+
+    assert client.post(url, json={"items": [{"kind": "task", "text": "x"}]}).status_code == 422
+    response = client.post(url, json={"items": []})
+    assert response.status_code == 200
+    assert response.json()["status"] == "resolved"
+    assert client.get("/api/guest-requests", params={"status": "needs_review"}).json() == []
+
+
 @pytest.mark.parametrize("text", ["", "   ", "x" * 501])
 def test_empty_or_long_requests_are_refused_before_the_model(client, model, text):
     model.answer = AssertionError("the model should not be called")

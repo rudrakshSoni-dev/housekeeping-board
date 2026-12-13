@@ -1,0 +1,12 @@
+# Render blueprint: one Docker web service. Database and API key are set in the dashboard.
+services:
+  - type: web
+    name: housekeeping
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL # Postgres connection string, e.g. from Neon
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
