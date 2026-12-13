@@ -136,7 +136,7 @@ Free limits to know about: the web service sleeps after 15 idle minutes, and the
 
 ## Trade-offs and limits
 
-- **No login.** The brief asks for a link anyone can use, so anyone can change the board. Real use needs staff accounts.
+- **No staff login.** The brief asks for a link anyone can use, so anyone can change the board. Only the admin page, which shows every guest's messages, has a password, and it is one shared password rather than accounts. Real use needs staff accounts.
 - **Polling, not push.** A 5-second poll is simple and fine for one hotel. Server-sent events would be the next step.
 - **Rate limits are in memory.** That suffices for one instance but resets on restart. More instances would need a shared store such as Redis or Postgres.
 - **Notes belong to a stay.** Checking out archives a room's notes, so "skip cleaning today" doesn't outlive the guest who wrote it. Open guest-request tasks stay open until staff close them.
