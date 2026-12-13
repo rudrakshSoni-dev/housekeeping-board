@@ -66,6 +66,11 @@ export interface GuestRequest {
   outcome: OutcomeItem[];
 }
 
+export interface AdminSession {
+  configured: boolean;
+  signed_in: boolean;
+}
+
 export type GuestRequestCounts = Record<GuestRequestStatus, number>;
 
 export interface GuestRequestFilter {
@@ -120,6 +125,9 @@ export const api = {
     return request<GuestRequest[]>("GET", `/api/guest-requests?${params}`);
   },
   guestRequestCounts: () => request<GuestRequestCounts>("GET", "/api/guest-requests/counts"),
+  adminSession: () => request<AdminSession>("GET", "/api/admin/session"),
+  adminLogin: (password: string) => request<AdminSession>("POST", "/api/admin/login", { password }),
+  adminLogout: () => request<AdminSession>("POST", "/api/admin/logout"),
   sendGuestRequest: (text: string, room: string) =>
     request<GuestRequest>("POST", "/api/guest-requests", { text, room: room || null }),
   resolve: (id: number, roomNumber: string, items: ItemDraft[]) =>

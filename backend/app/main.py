@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import events, guest_requests, rooms
+from . import admin, events, guest_requests, rooms
 from .db import Base, SessionLocal, engine
 from .seed import seed
 
@@ -33,6 +33,7 @@ app = FastAPI(title="Housekeeping board", lifespan=lifespan)
 app.include_router(rooms.router)
 app.include_router(guest_requests.router)
 app.include_router(events.router)
+app.include_router(admin.router)
 
 
 # Every error is {"detail": "<one sentence a person can read>"}.

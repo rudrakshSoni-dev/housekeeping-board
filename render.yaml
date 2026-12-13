@@ -1,5 +1,5 @@
 # Render blueprint: one Docker web service and a Postgres database, in the same region.
-# Only GEMINI_API_KEY is entered by hand, in the dashboard (sync: false keeps it out of git).
+# GEMINI_API_KEY and ADMIN_PASSWORD are entered by hand, in the dashboard (sync: false keeps them out of git).
 services:
   - type: web
     name: housekeeping
@@ -13,6 +13,8 @@ services:
           name: housekeeping-db
           property: connectionString
       - key: GEMINI_API_KEY # free key from Google AI Studio
+        sync: false
+      - key: ADMIN_PASSWORD # for the /admin page; it stays closed until this is set
         sync: false
 
 databases:

@@ -11,9 +11,7 @@ The rule is that nothing gets silently lost or invented:
 
 import logging
 import re
-import threading
-import time
-from collections import defaultdict, deque
+from collections import defaultdict
 from datetime import timedelta
 from typing import Annotated
 
@@ -21,9 +19,10 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from . import llm
+from . import admin, llm
 from .db import DB, SessionLocal, utcnow
 from .models import GuestRequest, Note, Room, Task
+from .ratelimit import RateLimiter
 from .rooms import Conflict, get_room
 from .schemas import (
     GuestRequestIn,
@@ -83,32 +82,6 @@ def check_suggestion(
 
 
 # ---------------------------------------------------------------- abuse limits for the public link
-
-
-class RateLimiter:
-    """Sliding-window limits kept in memory. Enough for one small instance."""
-
-    def __init__(self, limits: list[tuple[int, float]]):
-        self.limits = limits  # (max requests, window in seconds)
-        self.hits: dict[str, deque[float]] = defaultdict(deque)
-        self.lock = threading.Lock()
-
-    def allow(self, key: str) -> bool:
-        now = time.monotonic()
-        longest = max(window for _, window in self.limits)
-        with self.lock:
-            hits = self.hits[key]
-            while hits and now - hits[0] > longest:
-                hits.popleft()
-            for limit, window in self.limits:
-                if sum(1 for t in hits if now - t <= window) >= limit:
-                    return False
-            hits.append(now)
-            return True
-
-    def reset(self) -> None:
-        with self.lock:
-            self.hits.clear()
 
 
 per_device = RateLimiter([(5, 60), (40, 86_400)])
@@ -216,6 +189,7 @@ def _add_items(db: Session, gr: GuestRequest, room_number: str, items: list[Item
 
 @router.get("", response_model=list[GuestRequestOut])
 def list_guest_requests(
+    request: Request,
     db: DB,
     status: GuestRequestStatus | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
@@ -223,7 +197,12 @@ def list_guest_requests(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ):
     """Newest first. `before` is the last id of the previous page; `q` searches the
-    guest's words or matches the room they typed."""
+    guest's words or matches the room they typed.
+
+    The review queue (status=needs_review) is open to staff on the board; the full
+    history is for the admin page and needs its password."""
+    if status != "needs_review":
+        admin.require_admin(request)
     _surface_stuck_requests(db)
     query = select(GuestRequest).order_by(GuestRequest.id.desc()).limit(limit)
     if status is not None:
@@ -244,7 +223,7 @@ def list_guest_requests(
 
 
 @router.get("/counts")
-def count_guest_requests(db: DB) -> dict[str, int]:
+def count_guest_requests(_: admin.Admin, db: DB) -> dict[str, int]:
     """How many requests are in each status, for the dashboard tiles."""
     _surface_stuck_requests(db)
     counts = dict.fromkeys(("received", "needs_review", "processed", "resolved"), 0)

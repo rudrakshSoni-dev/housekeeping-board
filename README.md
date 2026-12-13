@@ -13,7 +13,7 @@ cd backend && uv run uvicorn app.main:app --reload     # API on :8000, SQLite fi
 cd frontend && npm install && npm run dev              # board on :5173, proxies /api to :8000
 ```
 
-The guest-request feature needs a Gemini API key: create one for free in Google AI Studio and set `GEMINI_API_KEY`. Without it the app still works: every guest request lands in the review queue with the reason "The AI service isn't set up on this server."
+The guest-request feature needs a Gemini API key: create one for free in Google AI Studio and set `GEMINI_API_KEY`. Without it the app still works: every guest request lands in the review queue with the reason "The AI service isn't set up on this server." The admin page needs `ADMIN_PASSWORD` too, for example `ADMIN_PASSWORD=choose-one uv run uvicorn app.main:app`.
 
 Or as one container, the way it is deployed:
 
@@ -56,7 +56,7 @@ All of this lives in one function, `transition()` in [backend/app/rooms.py](back
 
 The **review queue** appears as a banner on the board. It shows the guest's words exactly as written, why the request is there and the model's suggestion. Staff fix the room or items and confirm, or close it with **Nothing to do**.
 
-The **admin page** at `/admin` lists every guest request, newest first. For each one it shows the guest's words, its status and what it became: the tasks and notes it put on which room, or why it went to review. Tiles at the top count each status and filter the list, and a search box matches the guest's words or a room number. Like the rest of the demo it has no login.
+The **admin page** at `/admin` lists every guest request, newest first. For each one it shows the guest's words, its status and what it became: the tasks and notes it put on which room, or why it went to review. Tiles at the top count each status and filter the list, and a search box matches the guest's words or a room number. It is behind one shared password, set on the server as `ADMIN_PASSWORD`; without it the page stays closed. Signing in sets an HttpOnly, SameSite=Strict cookie that lasts 12 hours, and changing the password signs everyone out. Login attempts are limited to 5 a minute per device. The review queue on the room board stays open to staff, as before.
 
 The key stays on the server. The public link is protected by a 500-character limit, 5 requests a minute per device and 300 model calls a day in total, which keeps it inside Gemini's free quota.
 
@@ -92,8 +92,9 @@ Rooms with a guest arriving today sort to the top of each column and carry an "A
 | `POST /api/tasks/{id}/assign` | `{"staff_id": 1}`, or `null` to unassign |
 | `POST /api/tasks/{id}/complete` | Done. For a dirty room's cleaning task, the room becomes ready |
 | `POST /api/guest-requests` | `{"text": "...", "room": "101"}`, saved, then parsed |
-| `GET /api/guest-requests` | Newest first, each with the tasks and notes it created. Optional `status`, `q` (text or room), `limit` (max 200) and `before` (id, for the next page). `?status=needs_review` is the review queue |
-| `GET /api/guest-requests/counts` | Number of requests in each status |
+| `GET /api/guest-requests` | Newest first, each with the tasks and notes it created. Needs the admin sign-in, except `?status=needs_review`. Optional `status`, `q` (text or room), `limit` (max 200) and `before` (id, for the next page). `?status=needs_review` is the review queue |
+| `GET /api/guest-requests/counts` | Number of requests in each status (admin) |
+| `POST /api/admin/login` · `POST /api/admin/logout` · `GET /api/admin/session` | Admin sign-in with `{"password": "..."}` |
 | `POST /api/guest-requests/{id}/resolve` | `{"room_number": "101", "items": [{"kind": "task", "text": "..."}]}` |
 | `POST /api/events` | Booking events |
 | `GET /api/health` | For the host and an uptime pinger |
@@ -119,7 +120,7 @@ DESIGN.md      visual design;  PLAN.md  the build plan
 [render.yaml](render.yaml) describes a Docker web service and a Postgres database, both on Render's free plan and in the same region.
 
 1. On Render, choose **New → Blueprint** and pick this repo.
-2. Enter `GEMINI_API_KEY` when asked. The database URL is wired up automatically.
+2. Enter `GEMINI_API_KEY` and `ADMIN_PASSWORD` when asked. The database URL is wired up automatically.
 3. On first start the app creates its tables and seeds 10 rooms and 4 cleaners. It never reseeds a database that already has data.
 
 Free limits to know about: the web service sleeps after 15 idle minutes, and the next visit takes about a minute. An uptime pinger on `/api/health` every 10 minutes keeps it awake. The free database expires 30 days after it is created.

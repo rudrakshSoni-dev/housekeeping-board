@@ -1,7 +1,7 @@
 """The AI feature, with the model replaced by a stub. Nothing may be lost or invented."""
 
 import pytest
-from conftest import room
+from conftest import room, sign_in
 
 from app import llm
 from app.llm import Item, Parsed
@@ -42,6 +42,7 @@ def send(client, text="Could we have extra towels? Please skip cleaning today.",
     created = response.json()
     assert created["status"] == "received"  # the guest isn't kept waiting for the model
     # TestClient runs background tasks before returning, so processing is done by now.
+    sign_in(client)
     listed = client.get("/api/guest-requests").json()
     return next(r for r in listed if r["id"] == created["id"])
 
