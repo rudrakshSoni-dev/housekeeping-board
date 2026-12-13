@@ -130,3 +130,38 @@ def test_empty_or_long_requests_are_refused_before_the_model(client, model, text
     model.answer = AssertionError("the model should not be called")
     response = client.post("/api/guest-requests", json={"text": text, "room": "101"})
     assert response.status_code == 422
+
+
+def test_the_dashboard_list_shows_what_each_request_became(client, model):
+    model.answer = towels_and_skip()
+    added = send(client)
+    assert [(i["kind"], i["room_number"], i["text"], i["done"]) for i in added["outcome"]] == [
+        ("task", "101", "Bring extra towels", False),
+        ("note", "101", "Skip cleaning today", False),
+    ]
+
+    model.answer = llm.LLMError("The AI service didn't answer (APITimeoutError).")
+    flagged = send(client, text="Is the pool open late?")
+    assert flagged["outcome"] == []
+
+    counts = client.get("/api/guest-requests/counts").json()
+    assert counts == {"received": 0, "needs_review": 1, "processed": 1, "resolved": 0}
+
+
+def test_the_dashboard_list_filters_searches_and_pages(client, model):
+    model.answer = llm.LLMError("no answer")
+    for text in ["Towels please", "100% need a fan_heater", "Late checkout?"]:
+        send(client, text=text, room_hint="102")
+
+    def get(**params):
+        return [r["raw_text"] for r in client.get("/api/guest-requests", params=params).json()]
+
+    assert get() == ["Late checkout?", "100% need a fan_heater", "Towels please"]
+    assert get(status="processed") == []
+    assert get(status="needs_review", q="towels") == ["Towels please"]
+    assert get(q="%") == ["100% need a fan_heater"]  # wildcards are matched literally
+    assert get(q="Room 102") == get()  # a room number matches the room the guest typed
+
+    first = client.get("/api/guest-requests", params={"limit": 2}).json()
+    rest = get(before=first[-1]["id"])
+    assert [r["raw_text"] for r in first] + rest == get()

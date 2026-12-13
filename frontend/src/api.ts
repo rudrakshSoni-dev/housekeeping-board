@@ -44,14 +44,35 @@ export interface Suggestion {
   unclear_reason: string | null;
 }
 
+export type GuestRequestStatus = "received" | "needs_review" | "processed" | "resolved";
+
+/** A task or note that a guest request put on a room. */
+export interface OutcomeItem {
+  kind: "task" | "note";
+  room_number: string;
+  text: string;
+  done: boolean;
+}
+
 export interface GuestRequest {
   id: number;
   raw_text: string;
   room_hint: string | null;
-  status: "received" | "needs_review" | "processed" | "resolved";
+  status: GuestRequestStatus;
   review_reason: string | null;
   suggestion: Suggestion | null;
   created_at: string;
+  resolved_at: string | null;
+  outcome: OutcomeItem[];
+}
+
+export type GuestRequestCounts = Record<GuestRequestStatus, number>;
+
+export interface GuestRequestFilter {
+  status?: GuestRequestStatus;
+  q?: string;
+  before?: number;
+  limit?: number;
 }
 
 export class ApiError extends Error {
@@ -91,6 +112,14 @@ export const api = {
     request<Room>("POST", `/api/tasks/${taskId}/assign`, { staff_id: staffId }),
   complete: (taskId: number) => request<Room>("POST", `/api/tasks/${taskId}/complete`),
   reviewQueue: () => request<GuestRequest[]>("GET", "/api/guest-requests?status=needs_review"),
+  guestRequests: (filter: GuestRequestFilter) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filter)) {
+      if (value !== undefined && value !== "") params.set(key, String(value));
+    }
+    return request<GuestRequest[]>("GET", `/api/guest-requests?${params}`);
+  },
+  guestRequestCounts: () => request<GuestRequestCounts>("GET", "/api/guest-requests/counts"),
   sendGuestRequest: (text: string, room: string) =>
     request<GuestRequest>("POST", "/api/guest-requests", { text, room: room || null }),
   resolve: (id: number, roomNumber: string, items: ItemDraft[]) =>

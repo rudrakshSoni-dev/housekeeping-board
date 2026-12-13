@@ -2,7 +2,7 @@
 
 A small housekeeping tool for a hotel. Staff see every room grouped by status (occupied, dirty, ready), check guests out, assign cleaners and mark rooms cleaned. Guests write requests in plain words, and an LLM turns them into tasks and notes on the right room. Anything unclear goes to staff for review.
 
-**Live:** https://housekeeping-czp9.onrender.com · Guest page: https://housekeeping-czp9.onrender.com/guest (the first visit after a quiet spell takes about a minute while the free instance wakes)
+**Live:** https://housekeeping-czp9.onrender.com · Guest page: https://housekeeping-czp9.onrender.com/guest · All guest requests: https://housekeeping-czp9.onrender.com/admin (the first visit after a quiet spell takes about a minute while the free instance wakes)
 
 ## Run it
 
@@ -56,6 +56,8 @@ All of this lives in one function, `transition()` in [backend/app/rooms.py](back
 
 The **review queue** appears as a banner on the board. It shows the guest's words exactly as written, why the request is there and the model's suggestion. Staff fix the room or items and confirm, or close it with **Nothing to do**.
 
+The **admin page** at `/admin` lists every guest request, newest first. For each one it shows the guest's words, its status and what it became: the tasks and notes it put on which room, or why it went to review. Tiles at the top count each status and filter the list, and a search box matches the guest's words or a room number. Like the rest of the demo it has no login.
+
 The key stays on the server. The public link is protected by a 500-character limit, 5 requests a minute per device and 300 model calls a day in total, which keeps it inside Gemini's free quota.
 
 On Gemini's free tier, Google may use the text it receives to improve its products. That's fine for this demo's made-up data, but a real hotel would use a paid key, where it doesn't.
@@ -90,7 +92,8 @@ Rooms with a guest arriving today sort to the top of each column and carry an "A
 | `POST /api/tasks/{id}/assign` | `{"staff_id": 1}`, or `null` to unassign |
 | `POST /api/tasks/{id}/complete` | Done. For a dirty room's cleaning task, the room becomes ready |
 | `POST /api/guest-requests` | `{"text": "...", "room": "101"}`, saved, then parsed |
-| `GET /api/guest-requests?status=needs_review` | The review queue |
+| `GET /api/guest-requests` | Newest first, each with the tasks and notes it created. Optional `status`, `q` (text or room), `limit` (max 200) and `before` (id, for the next page). `?status=needs_review` is the review queue |
+| `GET /api/guest-requests/counts` | Number of requests in each status |
 | `POST /api/guest-requests/{id}/resolve` | `{"room_number": "101", "items": [{"kind": "task", "text": "..."}]}` |
 | `POST /api/events` | Booking events |
 | `GET /api/health` | For the host and an uptime pinger |
@@ -107,7 +110,7 @@ backend/app/   main.py            app, error format, serves the built frontend
                events.py          booking events
                models.py schemas.py db.py seed.py
 backend/tests/ rooms, guest requests (LLM stubbed), events
-frontend/src/  Board.tsx RoomSheet.tsx ReviewQueue.tsx GuestPage.tsx  api.ts queries.ts ui.tsx
+frontend/src/  Board.tsx RoomSheet.tsx ReviewQueue.tsx GuestPage.tsx AdminPage.tsx  api.ts queries.ts ui.tsx
 DESIGN.md      visual design;  PLAN.md  the build plan
 ```
 

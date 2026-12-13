@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Room } from "./api";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type GuestRequestStatus, type Room } from "./api";
 import { useToast } from "./ui";
 
 // Polling keeps the board current: tasks from guest requests appear without a refresh.
@@ -13,6 +13,27 @@ export const useStaff = () =>
 
 export const useReviewQueue = () =>
   useQuery({ queryKey: ["review"], queryFn: api.reviewQueue, refetchInterval: POLL_MS });
+
+const PAGE_SIZE = 25;
+
+/** Every guest request, newest first, a page at a time. Polls, so new requests appear. */
+export const useGuestRequests = (status: GuestRequestStatus | undefined, q: string) =>
+  useInfiniteQuery({
+    queryKey: ["guest-requests", status, q],
+    queryFn: ({ pageParam }) =>
+      api.guestRequests({ status, q, before: pageParam, limit: PAGE_SIZE }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => (page.length === PAGE_SIZE ? page[page.length - 1].id : undefined),
+    refetchInterval: POLL_MS,
+    placeholderData: (previous) => previous,
+  });
+
+export const useGuestRequestCounts = () =>
+  useQuery({
+    queryKey: ["guest-requests", "counts"],
+    queryFn: api.guestRequestCounts,
+    refetchInterval: POLL_MS,
+  });
 
 /**
  * An action that returns the updated room. The room is swapped into the board as soon as

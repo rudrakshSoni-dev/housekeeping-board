@@ -62,6 +62,7 @@ function ReviewItem({ request }: { request: GuestRequest }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["review"] });
       queryClient.invalidateQueries({ queryKey: ["rooms"] });
+      queryClient.invalidateQueries({ queryKey: ["guest-requests"] });
     },
     onError: (error, drafts) => {
       if (error instanceof ApiError && error.status === 409) {

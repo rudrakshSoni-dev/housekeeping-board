@@ -15,17 +15,25 @@ import threading
 import time
 from collections import defaultdict, deque
 from datetime import timedelta
-from typing import Literal
+from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from sqlalchemy import or_, select, update
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import llm
 from .db import DB, SessionLocal, utcnow
 from .models import GuestRequest, Note, Room, Task
 from .rooms import Conflict, get_room
-from .schemas import GuestRequestIn, GuestRequestOut, ItemIn, ResolveIn, normalise_room
+from .schemas import (
+    GuestRequestIn,
+    GuestRequestOut,
+    GuestRequestStatus,
+    ItemIn,
+    OutcomeItem,
+    ResolveIn,
+    normalise_room,
+)
 
 router = APIRouter(prefix="/api/guest-requests")
 log = logging.getLogger(__name__)
@@ -207,12 +215,76 @@ def _add_items(db: Session, gr: GuestRequest, room_number: str, items: list[Item
 
 
 @router.get("", response_model=list[GuestRequestOut])
-def list_guest_requests(db: DB, status: Literal["needs_review"] | None = None):
+def list_guest_requests(
+    db: DB,
+    status: GuestRequestStatus | None = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    before: int | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+):
+    """Newest first. `before` is the last id of the previous page; `q` searches the
+    guest's words or matches the room they typed."""
     _surface_stuck_requests(db)
-    query = select(GuestRequest).order_by(GuestRequest.created_at.desc()).limit(50)
+    query = select(GuestRequest).order_by(GuestRequest.id.desc()).limit(limit)
     if status is not None:
         query = query.where(GuestRequest.status == status)
-    return db.scalars(query).all()
+    if before is not None:
+        query = query.where(GuestRequest.id < before)
+    if q and q.strip():
+        term = q.strip()
+        pattern = "%" + re.sub(r"([\\%_])", r"\\\1", term) + "%"
+        query = query.where(
+            or_(
+                GuestRequest.raw_text.ilike(pattern, escape="\\"),
+                GuestRequest.room_hint == normalise_room(term),
+            )
+        )
+    requests = db.scalars(query).all()
+    return _with_outcomes(db, requests)
+
+
+@router.get("/counts")
+def count_guest_requests(db: DB) -> dict[str, int]:
+    """How many requests are in each status, for the dashboard tiles."""
+    _surface_stuck_requests(db)
+    counts = dict.fromkeys(("received", "needs_review", "processed", "resolved"), 0)
+    rows = db.execute(select(GuestRequest.status, func.count()).group_by(GuestRequest.status))
+    for status, count in rows:
+        counts[status] = count
+    return counts
+
+
+def _with_outcomes(db: Session, requests: list[GuestRequest]) -> list[GuestRequestOut]:
+    """Attach the tasks and notes each request put on the board."""
+    ids = [r.id for r in requests]
+    outcomes: dict[int, list[OutcomeItem]] = defaultdict(list)
+    if ids:
+        for task in db.scalars(
+            select(Task).where(Task.guest_request_id.in_(ids)).order_by(Task.id)
+        ):
+            outcomes[task.guest_request_id].append(
+                OutcomeItem(
+                    kind="task",
+                    room_number=task.room_number,
+                    text=task.description,
+                    done=task.status == "done",
+                )
+            )
+        for note in db.scalars(
+            select(Note).where(Note.guest_request_id.in_(ids)).order_by(Note.id)
+        ):
+            outcomes[note.guest_request_id].append(
+                OutcomeItem(
+                    kind="note",
+                    room_number=note.room_number,
+                    text=note.text,
+                    done=note.archived_at is not None,
+                )
+            )
+    return [
+        GuestRequestOut.model_validate(r).model_copy(update={"outcome": outcomes[r.id]})
+        for r in requests
+    ]
 
 
 def _surface_stuck_requests(db: Session) -> None:

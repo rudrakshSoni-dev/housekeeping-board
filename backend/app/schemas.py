@@ -75,14 +75,28 @@ class GuestRequestIn(BaseModel):
         return normalise_room(value)
 
 
+GuestRequestStatus = Literal["received", "needs_review", "processed", "resolved"]
+
+
+class OutcomeItem(BaseModel):
+    """A task or note that a guest request put on a room."""
+
+    kind: Literal["task", "note"]
+    room_number: str
+    text: str
+    done: bool  # task completed, or note archived at checkout
+
+
 class GuestRequestOut(Out):
     id: int
     raw_text: str
     room_hint: str | None
-    status: Literal["received", "needs_review", "processed", "resolved"]
+    status: GuestRequestStatus
     review_reason: str | None
     suggestion: dict | None = Field(validation_alias="llm_output")
     created_at: UTCDateTime
+    resolved_at: UTCDateTime | None = None
+    outcome: list[OutcomeItem] = []
 
 
 class ItemIn(BaseModel):

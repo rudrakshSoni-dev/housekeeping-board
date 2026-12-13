@@ -56,13 +56,21 @@ export function Board() {
                 : " "}
             </p>
           </div>
-          <a
-            href="/guest"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-          >
-            Try a guest request
-            <ArrowRightIcon className="h-4 w-4" />
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href="/admin"
+              className="inline-flex min-h-11 items-center rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+            >
+              All guest requests
+            </a>
+            <a
+              href="/guest"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+            >
+              Try a guest request
+              <ArrowRightIcon className="h-4 w-4" />
+            </a>
+          </div>
         </div>
 
         {reviewCount > 0 && (
