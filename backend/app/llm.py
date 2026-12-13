@@ -18,7 +18,7 @@ from google import genai
 from pydantic import BaseModel, Field, ValidationError
 
 MODEL = os.environ.get("LLM_MODEL", "gemini-3.8-flash")
-TIMEOUT = float(os.environ.get("LLM_TIMEOUT_SECONDS", "30"))
+TIMEOUT = float(os.environ.get("LLM_TIMEOUT_SECONDS", "90"))  # runs in the background
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +79,7 @@ SCHEMA = _inline_refs(Parsed.model_json_schema())
 def _client() -> genai.Client:
     # One client for the process. It must outlive the call: a throwaway
     # genai.Client closes its HTTP connection when garbage-collected, mid-request.
-    # One retry: the guest is waiting, a free-tier quota error won't clear in seconds,
+    # One retry: a free-tier quota error won't clear in seconds,
     # and on failure staff review the request anyway.
     return genai.Client(http_options={"retry_options": {"attempts": 2}})
 

@@ -39,7 +39,11 @@ def towels_and_skip(room_number="101", towel_quote="extra towels"):
 def send(client, text="Could we have extra towels? Please skip cleaning today.", room_hint="101"):
     response = client.post("/api/guest-requests", json={"text": text, "room": room_hint})
     assert response.status_code == 201
-    return response.json()
+    created = response.json()
+    assert created["status"] == "received"  # the guest isn't kept waiting for the model
+    # TestClient runs background tasks before returning, so processing is done by now.
+    listed = client.get("/api/guest-requests").json()
+    return next(r for r in listed if r["id"] == created["id"])
 
 
 def test_a_clear_request_becomes_a_task_and_a_note_on_the_room(client, model):

@@ -4,7 +4,9 @@ The rule is that nothing gets silently lost or invented:
 1. The raw text is saved before the model sees it.
 2. The model's answer is checked in code (check_suggestion). Anything doubtful,
    and any failure, goes to staff review with the reason.
-3. A request that never finishes processing shows up for review after a minute.
+3. The guest gets an answer as soon as the text is saved; the model runs after
+   that, in the background. A request that never finishes processing (the
+   server restarted mid-call, say) shows up for review.
 """
 
 import logging
@@ -15,12 +17,12 @@ from collections import defaultdict, deque
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from . import llm
-from .db import DB, utcnow
+from .db import DB, SessionLocal, utcnow
 from .models import GuestRequest, Note, Room, Task
 from .rooms import Conflict, get_room
 from .schemas import GuestRequestIn, GuestRequestOut, ItemIn, ResolveIn, normalise_room
@@ -28,7 +30,8 @@ from .schemas import GuestRequestIn, GuestRequestOut, ItemIn, ResolveIn, normali
 router = APIRouter(prefix="/api/guest-requests")
 log = logging.getLogger(__name__)
 
-STUCK_AFTER = timedelta(minutes=1)
+# Longer than the slowest model call, so a request still being processed isn't taken over.
+STUCK_AFTER = timedelta(seconds=llm.TIMEOUT + 30)
 REVIEWABLE = ("received", "needs_review")
 
 
@@ -116,7 +119,9 @@ def _check_limits(request: Request) -> None:
 
 
 @router.post("", response_model=GuestRequestOut, status_code=201)
-def create_guest_request(body: GuestRequestIn, request: Request, db: DB):
+def create_guest_request(
+    body: GuestRequestIn, request: Request, db: DB, background: BackgroundTasks
+):
     _check_limits(request)
 
     # 1. Save first, so the request exists whatever happens next.
@@ -124,7 +129,27 @@ def create_guest_request(body: GuestRequestIn, request: Request, db: DB):
     db.add(gr)
     db.commit()
 
-    # 2. Ask the model, then check its answer.
+    # 2. Answer the guest now; the model can take tens of seconds on the free tier.
+    background.add_task(process_guest_request, gr.id)
+    return gr
+
+
+def process_guest_request(request_id: int) -> None:
+    """Runs after the response is sent, with its own database session."""
+    with SessionLocal() as db:
+        gr = db.get(GuestRequest, request_id)
+        if gr is None or gr.status != "received":
+            return
+        try:
+            _process(db, gr)
+        except Exception:  # a bug here must not leave the request hidden
+            log.exception("Guest request %s went to review: processing failed", gr.id)
+            db.rollback()
+            _finish(db, gr, "needs_review", "The request couldn't be processed.", None)
+
+
+def _process(db: Session, gr: GuestRequest) -> None:
+    # Ask the model, then check its answer.
     room_numbers = set(db.scalars(select(Room.number)))
     try:
         parsed = llm.parse_guest_request(gr.raw_text, gr.room_hint)
@@ -132,18 +157,17 @@ def create_guest_request(body: GuestRequestIn, request: Request, db: DB):
         log.exception("Guest request %s went to review: the model call failed", gr.id)
         reason = str(exc) if isinstance(exc, llm.LLMError) else "The request couldn't be processed."
         _finish(db, gr, "needs_review", reason, None)
-        return gr
+        return
 
     room, reasons = check_suggestion(parsed, gr.raw_text, gr.room_hint, room_numbers)
     if reasons:
         _finish(db, gr, "needs_review", " ".join(reasons), parsed.model_dump())
-        return gr
+        return
 
-    # 3. Everything checks out: put it on the board.
+    # Everything checks out: put it on the board.
     if _finish(db, gr, "processed", None, parsed.model_dump(), commit=False):
         _add_items(db, gr, room, [ItemIn(kind=i.kind, text=i.text) for i in parsed.items])
     db.commit()
-    return gr
 
 
 def _finish(

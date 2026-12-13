@@ -55,9 +55,7 @@ export function GuestPage() {
               <div className="mt-8 rounded-2xl bg-white p-5 sm:p-6" role="status">
                 <p className="text-lg text-gray-900">Thank you. We've got your message.</p>
                 <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                  {send.data.status === "processed"
-                    ? `Housekeeping has your request${send.data.room_hint ? ` for room ${send.data.room_hint}` : ""}.`
-                    : "A member of our team will read it shortly."}
+                  A member of our team will read it shortly.
                 </p>
                 <Button variant="secondary" className="mt-5" onClick={startOver}>
                   Send another request

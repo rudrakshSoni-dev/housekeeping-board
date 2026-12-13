@@ -44,7 +44,7 @@ All of this lives in one function, `transition()` in [backend/app/rooms.py](back
 [backend/app/guest_requests.py](backend/app/guest_requests.py), [backend/app/llm.py](backend/app/llm.py)
 
 1. **The raw text is saved first**, before the model is called. Whatever happens next, the request exists.
-2. The model (Gemini `gemini-3.8-flash` on the free tier; `LLM_MODEL` overrides it) returns **JSON constrained to a schema**, which Pydantic then validates into a typed object: a room number and a list of items. Each item is a `task` or a `note` and carries a `quote`, the guest's exact words it came from.
+2. The model (Gemini `gemini-3.8-flash` on the free tier; `LLM_MODEL` overrides it, `LLM_TIMEOUT_SECONDS` sets the timeout, default 90) returns **JSON constrained to a schema**, which Pydantic then validates into a typed object: a room number and a list of items. Each item is a `task` or a `note` and carries a `quote`, the guest's exact words it came from.
 3. **Code checks the answer.** The request goes to review, with the reason, if:
    - the room is missing or doesn't exist;
    - the room field and the message disagree;
@@ -52,7 +52,7 @@ All of this lives in one function, `transition()` in [backend/app/rooms.py](back
    - **an item's quote isn't in the guest's text.** This catches invented items.
    - the call fails, times out or is declined, or anything else raises.
 4. If every check passes, the tasks and notes go on the room and show on the board (it polls every 5 s).
-5. A request that never finishes, for example because the server restarted mid-call, shows up in review after a minute.
+5. The guest gets "We've got your message" as soon as the text is saved. The model runs after that, in the background, because the free tier can take 20 seconds or more to answer. A request that never finishes, for example because the server restarted mid-call, shows up in review once it is older than the model timeout plus 30 seconds.
 
 The **review queue** appears as a banner on the board. It shows the guest's words exactly as written, why the request is there and the model's suggestion. Staff fix the room or items and confirm, or close it with **Nothing to do**.
 
