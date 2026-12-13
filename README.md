@@ -2,7 +2,7 @@
 
 A small housekeeping tool for a hotel. Staff see every room grouped by status (occupied, dirty, ready), check guests out, assign cleaners and mark rooms cleaned. Guests write requests in plain words, and an LLM turns them into tasks and notes on the right room. Anything unclear goes to staff for review.
 
-**Live:** _link goes here after deploy_ · Guest page: `/guest`
+**Live:** https://housekeeping-czp9.onrender.com · Guest page: https://housekeeping-czp9.onrender.com/guest (the first visit after a quiet spell takes about a minute while the free instance wakes)
 
 ## Run it
 
