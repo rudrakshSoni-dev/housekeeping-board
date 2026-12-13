@@ -1,5 +1,6 @@
 """The app: API under /api, and the built frontend for everything else."""
 
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,6 +13,10 @@ from fastapi.staticfiles import StaticFiles
 from . import events, guest_requests, rooms
 from .db import Base, SessionLocal, engine
 from .seed import seed
+
+# Our own loggers (app.*) at INFO, so model-call timings reach the server log.
+logging.basicConfig(format="%(levelname)s:     %(name)s: %(message)s")
+logging.getLogger("app").setLevel(logging.INFO)
 
 STATIC_DIR = Path(os.environ.get("STATIC_DIR", Path(__file__).parents[2] / "frontend" / "dist"))
 

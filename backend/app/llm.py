@@ -9,13 +9,18 @@ read from GEMINI_API_KEY (or GOOGLE_API_KEY).
 """
 
 import functools
+import logging
 import os
+import time
 from typing import Any, Literal
 
 from google import genai
 from pydantic import BaseModel, Field, ValidationError
 
 MODEL = os.environ.get("LLM_MODEL", "gemini-3.8-flash")
+TIMEOUT = float(os.environ.get("LLM_TIMEOUT_SECONDS", "30"))
+
+log = logging.getLogger(__name__)
 
 
 class Item(BaseModel):
@@ -84,18 +89,32 @@ def parse_guest_request(text: str, room_hint: str | None) -> Parsed:
         raise LLMError("The AI service isn't set up on this server.")
 
     prompt = f"Room field: {room_hint or '(left blank)'}\n<guest_message>\n{text}\n</guest_message>"
+    started = time.monotonic()
     try:
         interaction = _client().interactions.create(
             model=MODEL,
             system_instruction=SYSTEM,
             input=prompt,
             response_format={"type": "text", "mime_type": "application/json", "schema": SCHEMA},
-            generation_config={"thinking_level": "low", "max_output_tokens": 4096},
+            # A real answer is a few hundred tokens; a low cap makes a runaway answer
+            # fail fast instead of eating the whole timeout.
+            generation_config={"thinking_level": "low", "max_output_tokens": 1024},
             store=False,  # don't keep guests' words on Google's side after answering
-            timeout=30.0,
+            automatic_continuation=False,  # one request, one answer
+            timeout=TIMEOUT,
         )
     except Exception as exc:  # the SDK's interaction errors aren't public; any failure means review
+        log.warning("LLM call failed after %.1fs: %r", time.monotonic() - started, exc)
         raise LLMError(f"The AI service didn't answer ({type(exc).__name__}).") from exc
+
+    usage = interaction.usage
+    log.info(
+        "LLM call: %.1fs, status %s, output tokens %s, thought tokens %s",
+        time.monotonic() - started,
+        interaction.status,
+        usage and usage.total_output_tokens,
+        usage and usage.total_thought_tokens,
+    )
 
     if interaction.status != "completed" or not interaction.output_text:
         raise LLMError(f"The AI service gave no usable answer (status: {interaction.status}).")
