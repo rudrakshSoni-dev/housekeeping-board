@@ -8,6 +8,7 @@ Uses the Gemini API (free tier) through Google's google-genai SDK. The key is
 read from GEMINI_API_KEY (or GOOGLE_API_KEY).
 """
 
+import functools
 import os
 from typing import Any, Literal
 
@@ -69,7 +70,10 @@ def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
 SCHEMA = _inline_refs(Parsed.model_json_schema())
 
 
+@functools.cache
 def _client() -> genai.Client:
+    # One client for the process. It must outlive the call: a throwaway
+    # genai.Client closes its HTTP connection when garbage-collected, mid-request.
     # One retry: the guest is waiting, a free-tier quota error won't clear in seconds,
     # and on failure staff review the request anyway.
     return genai.Client(http_options={"retry_options": {"attempts": 2}})

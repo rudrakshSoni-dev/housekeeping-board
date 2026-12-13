@@ -87,3 +87,14 @@ def test_no_key_means_not_set_up(monkeypatch):
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     with pytest.raises(llm.LLMError, match="isn't set up"):
         llm.parse_guest_request("extra towels", "101")
+
+
+def test_client_is_kept_alive(monkeypatch):
+    # A throwaway genai.Client is garbage-collected mid-call and closes its HTTP
+    # connection ("client has been closed"), so the module keeps one for the process.
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    llm._client.cache_clear()
+    try:
+        assert llm._client() is llm._client()
+    finally:
+        llm._client.cache_clear()
