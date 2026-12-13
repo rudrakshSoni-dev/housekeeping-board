@@ -2,7 +2,16 @@
 
 A small housekeeping tool for a hotel. Staff see every room grouped by status (occupied, dirty, ready), check guests out, assign cleaners and mark rooms cleaned. Guests write requests in plain words, and an LLM turns them into tasks and notes on the right room. Anything unclear goes to staff for review.
 
-**Live:** https://housekeeping-czp9.onrender.com · Guest page: https://housekeeping-czp9.onrender.com/guest · All guest requests: https://housekeeping-czp9.onrender.com/admin (the first visit after a quiet spell takes about a minute while the free instance wakes)
+## Live
+
+| Page | Link | For |
+| --- | --- | --- |
+| Room board | https://housekeeping-czp9.onrender.com | Staff: rooms by status, checkout, cleaning, review queue |
+| Guest page | https://housekeeping-czp9.onrender.com/guest | Guests: send a request in plain words |
+| Admin | https://housekeeping-czp9.onrender.com/admin | Every guest request and what it became (password required) |
+| API health | https://housekeeping-czp9.onrender.com/api/health | Uptime check |
+
+No setup is needed to try it. The free instance sleeps after 15 idle minutes, so the first visit after a quiet spell takes about a minute.
 
 ## Run it
 
