@@ -30,7 +30,7 @@ Or as one container, the way it is deployed:
 docker build -t housekeeping . && docker run -p 8000:8000 -e GEMINI_API_KEY=... housekeeping
 ```
 
-Tests (26, a few seconds; the LLM is stubbed and Gemini's HTTP is mocked, so no key is needed):
+Tests (37, a few seconds; the LLM is stubbed and Gemini's HTTP is mocked, so no key is needed):
 
 ```bash
 cd backend && uv run pytest
