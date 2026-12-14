@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { api, type Room } from "./api";
 import { useRoomAction, useRooms, useStaff } from "./queries";
-import { Button, CheckIcon, cx, Eyebrow, Sheet, Spinner, StatusPill } from "./ui";
+import { Button, CheckIcon, cx, Empty, Eyebrow, Sheet, Spinner, StatusTag } from "./ui";
 
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -28,37 +28,39 @@ function RoomDetails({ room }: { room: Room }) {
 
   return (
     <div>
-      <div className="flex items-center gap-3 pr-10">
-        <h2 id="room-title" className="text-2xl font-semibold tracking-tight text-gray-900">
-          Room {room.number}
+      {/* The room number is the headline, as on a key card. */}
+      <div className="flex items-end gap-4 pr-10">
+        <h2 id="room-title" className="font-serif text-7xl leading-[0.85] tabular-nums text-ink">
+          <span className="sr-only">Room </span>
+          {room.number}
         </h2>
-        <StatusPill status={room.status} />
-        {room.arriving_today && (
-          <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white">Arriving today</span>
-        )}
+        <div className="flex flex-wrap gap-1.5 pb-1">
+          <StatusTag status={room.status} />
+          {room.arriving_today && (
+            <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs text-paper">Arriving today</span>
+          )}
+        </div>
       </div>
 
-      <div className="mt-5">
+      <div className="mt-6">
         <PrimaryAction room={room} cleaningTaskId={cleaning?.id} />
       </div>
 
       {cleaning && <CleanerChips taskId={cleaning.id} assigneeId={cleaning.assignee?.id ?? null} />}
 
-      <div className="mt-6">
-        <Eyebrow>Guest requests and notes</Eyebrow>
+      <div className="mt-7">
+        <Eyebrow>From the guest</Eyebrow>
         {requests.length === 0 && room.notes.length === 0 ? (
-          <p className="mt-3 rounded-2xl border border-dashed border-gray-300 p-4 text-sm text-gray-500">
-            Nothing from the guest.
-          </p>
+          <Empty className="mt-3 py-4 text-base">Nothing from the guest.</Empty>
         ) : (
-          <ul className="mt-3 grid gap-2">
+          <ul className="mt-2 divide-y divide-line border-y border-line">
             {requests.map((task) => (
               <TaskRow key={task.id} taskId={task.id} text={task.description} at={task.created_at} />
             ))}
             {room.notes.map((note) => (
-              <li key={note.id} className="rounded-xl border border-gray-200 px-4 py-3">
-                <p className="text-sm text-gray-700">{note.text}</p>
-                <p className="mt-0.5 text-xs font-medium text-gray-500">Note · {time(note.created_at)}</p>
+              <li key={note.id} className="py-3">
+                <p className="text-[0.95rem] text-ink">{note.text}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">Note · {time(note.created_at)}</p>
               </li>
             ))}
           </ul>
@@ -73,7 +75,7 @@ function PrimaryAction({ room, cleaningTaskId }: { room: Room; cleaningTaskId?: 
   const checkout = useRoomAction(api.checkout);
   const checkin = useRoomAction(api.checkin);
   const markCleaned = useRoomAction(api.complete);
-  const wide = "w-full sm:w-auto";
+  const wide = "w-full min-h-12 text-base";
 
   if (room.status === "occupied") {
     return (
@@ -90,14 +92,10 @@ function PrimaryAction({ room, cleaningTaskId }: { room: Room; cleaningTaskId?: 
     );
   }
   if (cleaningTaskId === undefined) {
-    return <p className="text-sm text-gray-600">This room has no open cleaning task.</p>;
+    return <p className="text-sm text-ink-soft">This room has no open cleaning task.</p>;
   }
   return (
-    <Button
-      className={wide}
-      pending={markCleaned.isPending}
-      onClick={() => markCleaned.mutate(cleaningTaskId)}
-    >
+    <Button className={wide} pending={markCleaned.isPending} onClick={() => markCleaned.mutate(cleaningTaskId)}>
       <CheckIcon className="h-4 w-4" />
       Mark cleaned
     </Button>
@@ -110,12 +108,12 @@ function CleanerChips({ taskId, assigneeId }: { taskId: number; assigneeId: numb
   const assign = useRoomAction((staffId: number | null) => api.assign(taskId, staffId));
 
   return (
-    <div className="mt-6">
+    <div className="mt-7">
       <Eyebrow>Cleaner</Eyebrow>
       {staff.isPending ? (
-        <div className="mt-3 h-11 w-64 animate-pulse rounded-full bg-gray-100" />
+        <div className="mt-3 h-11 w-64 animate-pulse rounded-full bg-line/70" />
       ) : staff.isError ? (
-        <p className="mt-3 text-sm text-red-700">Couldn't load the cleaners. Close and reopen to try again.</p>
+        <p className="mt-3 text-sm text-alert-text">Couldn't load the cleaners. Close and reopen to try again.</p>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
           {staff.data.map((person) => {
@@ -129,15 +127,30 @@ function CleanerChips({ taskId, assigneeId }: { taskId: number; assigneeId: numb
                 disabled={assign.isPending}
                 onClick={() => assign.mutate(selected ? null : person.id)}
                 className={cx(
-                  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors disabled:cursor-not-allowed",
+                  "inline-flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-sm transition-colors disabled:cursor-not-allowed",
                   selected
-                    ? "bg-gray-900 text-white"
-                    : "border border-gray-200 text-gray-700 hover:bg-gray-50",
+                    ? "bg-ink text-paper"
+                    : "border border-line-strong bg-card text-ink-soft hover:border-ink-muted hover:text-ink",
                   assign.isPending && !pending && "opacity-50",
                 )}
               >
+                {/* A monogram, like the initials on a uniform. */}
+                <span
+                  aria-hidden
+                  className={cx(
+                    "flex h-8 w-8 items-center justify-center rounded-full font-serif text-base",
+                    selected ? "bg-paper/15" : "bg-paper",
+                  )}
+                >
+                  {pending ? (
+                    <Spinner className="h-3.5 w-3.5" />
+                  ) : selected ? (
+                    <CheckIcon className="h-4 w-4" />
+                  ) : (
+                    person.name[0]
+                  )}
+                </span>
                 {person.name}
-                {pending ? <Spinner className="h-3.5 w-3.5" /> : selected && <CheckIcon className="h-4 w-4" />}
               </button>
             );
           })}
@@ -150,12 +163,12 @@ function CleanerChips({ taskId, assigneeId }: { taskId: number; assigneeId: numb
 function TaskRow({ taskId, text, at }: { taskId: number; text: string; at: string }) {
   const done = useRoomAction(api.complete);
   return (
-    <li className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3">
+    <li className="flex items-center justify-between gap-3 py-2.5">
       <div>
-        <p className="text-sm text-gray-700">{text}</p>
-        <p className="mt-0.5 text-xs font-medium text-gray-500">Task · {time(at)}</p>
+        <p className="text-[0.95rem] text-ink">{text}</p>
+        <p className="mt-0.5 text-xs text-ink-muted">Task · {time(at)}</p>
       </div>
-      <Button variant="secondary" className="px-4" pending={done.isPending} onClick={() => done.mutate(taskId)}>
+      <Button variant="secondary" className="shrink-0 px-4" pending={done.isPending} onClick={() => done.mutate(taskId)}>
         Done
       </Button>
     </li>

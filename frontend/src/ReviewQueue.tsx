@@ -1,9 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ApiError, type GuestRequest, type ItemDraft } from "./api";
-import { ErrorPanel } from "./Board";
 import { useReviewQueue, useRooms } from "./queries";
-import { Button, cx, Eyebrow, PlusIcon, Sheet, useToast, XIcon } from "./ui";
+import { Button, cx, Empty, ErrorPanel, Eyebrow, PlusIcon, Sheet, useToast, XIcon } from "./ui";
 
 /** Guest requests the AI couldn't safely handle. Staff confirm or correct them here. */
 export function ReviewQueue({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -12,10 +11,10 @@ export function ReviewQueue({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <Sheet open={open} onClose={onClose} labelledBy="review-title">
       <Eyebrow>Guest requests</Eyebrow>
-      <h2 id="review-title" className="mt-2 pr-10 text-2xl font-semibold tracking-tight text-gray-900">
-        Needs review
+      <h2 id="review-title" className="mt-2 pr-10 font-serif text-4xl text-ink">
+        A second look
       </h2>
-      <p className="mt-1 text-sm leading-relaxed text-gray-600">
+      <p className="mt-2 text-sm leading-relaxed text-ink-soft">
         These weren't added to the board automatically. Check the room and items, then confirm.
       </p>
 
@@ -26,13 +25,11 @@ export function ReviewQueue({ open, onClose }: { open: boolean; onClose: () => v
           retrying={review.isFetching}
         />
       ) : review.isPending ? (
-        <div className="mt-5 h-64 animate-pulse rounded-2xl bg-gray-100" />
+        <div className="mt-5 h-64 animate-pulse rounded-2xl bg-line/70" />
       ) : review.data.length === 0 ? (
-        <p className="mt-5 rounded-2xl border border-dashed border-gray-300 p-6 text-sm text-gray-500">
-          All caught up. Nothing needs review.
-        </p>
+        <Empty className="mt-5">All caught up. Nothing needs review.</Empty>
       ) : (
-        <ul className="mt-5 grid gap-4">
+        <ul className="mt-6 divide-y divide-line border-t border-ink">
           {review.data.map((request) => (
             <ReviewItem key={request.id} request={request} />
           ))}
@@ -83,15 +80,15 @@ function ReviewItem({ request }: { request: GuestRequest }) {
   });
 
   return (
-    <li className="rounded-2xl border border-gray-200 p-5">
-      <p className="text-xs font-medium text-gray-500">
+    <li className="py-6">
+      <p className="text-xs text-ink-muted">
         Received {received} · {request.room_hint ? `Room field: ${request.room_hint}` : "No room given"}
       </p>
-      <blockquote className="mt-2 font-editorial text-lg italic leading-snug text-gray-700">
+      <blockquote className="mt-2 border-l-2 border-line-strong pl-4 font-serif text-xl italic leading-snug text-ink">
         “{request.raw_text}”
       </blockquote>
-      <p className="mt-3 text-sm leading-relaxed text-gray-600">
-        <span className="font-medium text-gray-900">Why it's here: </span>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="font-medium text-ink">Why it's here: </span>
         {request.review_reason ?? "Flagged for review."}
       </p>
 
@@ -100,7 +97,7 @@ function ReviewItem({ request }: { request: GuestRequest }) {
         <select
           value={room}
           onChange={(e) => setRoom(e.target.value)}
-          className="mt-2 min-h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-base text-gray-900 sm:w-48"
+          className="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-card px-3 text-base text-ink sm:w-48"
         >
           <option value="">Choose a room</option>
           {roomNumbers.map((n) => (
@@ -116,7 +113,7 @@ function ReviewItem({ request }: { request: GuestRequest }) {
         <ul className="mt-2 grid gap-2">
           {items.map((item, index) => (
             <li key={index} className="flex items-center gap-2">
-              <div className="flex shrink-0 rounded-full border border-gray-200 p-0.5" role="group" aria-label="Type">
+              <div className="flex shrink-0 rounded-full border border-line-strong bg-card p-0.5" role="group" aria-label="Type">
                 {(["task", "note"] as const).map((kind) => (
                   <button
                     key={kind}
@@ -125,7 +122,7 @@ function ReviewItem({ request }: { request: GuestRequest }) {
                     onClick={() => update(index, { kind })}
                     className={cx(
                       "min-h-10 rounded-full px-3 text-sm capitalize transition-colors",
-                      item.kind === kind ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100",
+                      item.kind === kind ? "bg-ink text-paper" : "text-ink-muted hover:bg-ink/5",
                     )}
                   >
                     {kind}
@@ -138,13 +135,13 @@ function ReviewItem({ request }: { request: GuestRequest }) {
                 onChange={(e) => update(index, { text: e.target.value })}
                 aria-label="Item text"
                 placeholder="What should staff know or do?"
-                className="min-h-11 w-full min-w-0 rounded-xl border border-gray-200 px-3 text-base text-gray-900 placeholder:text-gray-400"
+                className="min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-card px-3 text-base text-ink placeholder:text-ink-faint"
               />
               <button
                 type="button"
                 aria-label="Remove item"
                 onClick={() => setItems(items.filter((_, i) => i !== index))}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-ink/5 hover:text-ink"
               >
                 <XIcon />
               </button>
@@ -154,7 +151,7 @@ function ReviewItem({ request }: { request: GuestRequest }) {
         <button
           type="button"
           onClick={() => setItems([...items, { kind: "task", text: "" }])}
-          className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100"
+          className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-soft transition-colors hover:bg-ink/5 hover:text-ink"
         >
           <PlusIcon className="h-4 w-4" />
           Add item

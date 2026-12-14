@@ -6,10 +6,9 @@ import {
   type GuestRequest,
   type GuestRequestStatus,
 } from "./api";
-import { ErrorPanel } from "./Board";
 import { useGuestRequestCounts, useGuestRequests } from "./queries";
 import { ReviewQueue } from "./ReviewQueue";
-import { ArrowLeftIcon, Button, cx, Eyebrow, Logo } from "./ui";
+import { ArrowLeftIcon, Button, cx, Empty, ErrorPanel, Eyebrow, Masthead, TextLink } from "./ui";
 
 /**
  * Every guest request and what happened to it. Read-only, apart from opening review.
@@ -17,10 +16,10 @@ import { ArrowLeftIcon, Button, cx, Eyebrow, Logo } from "./ui";
  */
 
 const STATUS: Record<GuestRequestStatus, { label: string; pill: string }> = {
-  received: { label: "Processing", pill: "bg-sky-100 text-sky-800" },
-  needs_review: { label: "Needs review", pill: "bg-amber-100 text-amber-800" },
-  processed: { label: "Added by AI", pill: "bg-emerald-100 text-emerald-800" },
-  resolved: { label: "Handled by staff", pill: "bg-gray-100 text-gray-700" },
+  received: { label: "Processing", pill: "border border-dashed border-ink-muted text-ink-soft" },
+  needs_review: { label: "Needs review", pill: "border border-ink text-ink" },
+  processed: { label: "Added by AI", pill: "bg-ready-tint text-ready-text" },
+  resolved: { label: "Handled by staff", pill: "bg-occupied-tint text-occupied-text" },
 };
 
 const FILTERS: (GuestRequestStatus | undefined)[] = [
@@ -47,35 +46,24 @@ export function AdminPage() {
 
   return (
     <div className="min-h-dvh pb-16">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-6">
-        <a href="/" className="flex items-center gap-2.5">
-          <Logo />
-          <span className="text-lg font-semibold text-gray-900">
-            Housekeeping
-          </span>
-        </a>
-        <div className="flex items-center gap-1">
-          {session.data?.signed_in && (
-            <button
-              type="button"
-              onClick={() => signOut.mutate()}
-              disabled={signOut.isPending}
-              className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
-            >
-              Sign out
-            </button>
-          )}
-          <a
-            href="/"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+      <Masthead subtitle="Admin">
+        {session.data?.signed_in && (
+          <button
+            type="button"
+            onClick={() => signOut.mutate()}
+            disabled={signOut.isPending}
+            className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-ink-soft transition-colors hover:bg-ink/5 hover:text-ink"
           >
-            <ArrowLeftIcon className="h-4 w-4" />
-            Room board
-          </a>
-        </div>
-      </header>
+            Sign out
+          </button>
+        )}
+        <TextLink href="/">
+          <ArrowLeftIcon className="hidden h-4 w-4 sm:block" />
+          Board
+        </TextLink>
+      </Masthead>
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6">
+      <main className="mx-auto mt-7 max-w-6xl px-4 sm:px-6">
         {session.isError ? (
           <ErrorPanel
             message={`We couldn't reach the server. ${session.error.message}`}
@@ -83,12 +71,12 @@ export function AdminPage() {
             retrying={session.isFetching}
           />
         ) : session.isPending ? (
-          <div className="h-64 animate-pulse rounded-2xl bg-gray-100" />
+          <div className="h-64 animate-pulse rounded-2xl bg-line/70" />
         ) : !session.data.configured ? (
           <Gate title="Admin isn't set up">
-            <p className="mt-2 text-sm leading-relaxed text-gray-600">
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
               Set{" "}
-              <code className="rounded bg-gray-100 px-1">ADMIN_PASSWORD</code>{" "}
+              <code className="rounded bg-occupied-tint px-1.5 py-0.5 font-mono text-[0.85em] text-ink">ADMIN_PASSWORD</code>{" "}
               on the server to turn this page on.
             </p>
           </Gate>
@@ -110,9 +98,9 @@ function Gate({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto mt-10 max-w-sm rounded-2xl border border-gray-200 bg-white p-6">
+    <div className="mx-auto mt-6 max-w-sm rounded-sm border border-line bg-card p-7 shadow-sm">
       <Eyebrow>Admin</Eyebrow>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900">
+      <h1 className="mt-2 font-serif text-3xl text-ink">
         {title}
       </h1>
       {children}
@@ -134,12 +122,12 @@ function SignIn() {
 
   return (
     <Gate title="Guest requests">
-      <p className="mt-1 text-sm text-gray-600">
+      <p className="mt-1 text-sm text-ink-soft">
         Enter the admin password to continue.
       </p>
       <form onSubmit={submit} className="mt-5">
         <label className="block">
-          <span className="text-sm font-medium text-gray-900">Password</span>
+          <span className="text-sm font-medium text-ink">Password</span>
           <input
             type="password"
             value={password}
@@ -149,14 +137,14 @@ function SignIn() {
             onChange={(e) => setPassword(e.target.value)}
             aria-invalid={signIn.isError}
             aria-describedby={signIn.isError ? "sign-in-error" : undefined}
-            className="mt-2 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-base text-gray-900"
+            className="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-card px-3 text-base text-ink"
           />
         </label>
         {signIn.isError && (
           <p
             id="sign-in-error"
             role="alert"
-            className="mt-2 text-sm text-red-700"
+            className="mt-2 text-sm text-alert-text"
           >
             {signIn.error.message}
           </p>
@@ -204,11 +192,10 @@ function Dashboard() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Eyebrow>Admin</Eyebrow>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-gray-900 text-balance md:text-4xl">
+          <h1 className="font-serif text-[2rem] leading-tight text-ink text-balance md:text-5xl">
             Guest requests
           </h1>
-          <p className="mt-1 text-sm text-gray-600">
+          <p className="mt-2 text-sm text-ink-soft">
             Every message guests have sent, newest first, and what it became.
           </p>
         </div>
@@ -220,7 +207,7 @@ function Dashboard() {
       </div>
 
       <div
-        className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+        className="mt-7 grid grid-cols-2 gap-px border-y border-ink bg-line sm:grid-cols-5"
         role="group"
         aria-label="Filter by status"
       >
@@ -233,21 +220,17 @@ function Dashboard() {
               aria-pressed={status === value}
               onClick={() => setStatus(value)}
               className={cx(
-                "rounded-2xl border p-4 text-left transition-colors",
-                status === value
-                  ? "border-gray-900 bg-gray-900 text-white"
-                  : "border-gray-200 bg-white text-gray-900 hover:bg-gray-50",
+                "relative px-4 py-4 text-left transition-colors first:col-span-2 sm:first:col-span-1",
+                status === value ? "bg-card text-ink" : "bg-paper text-ink-soft hover:bg-card",
               )}
             >
-              <span
-                className={cx(
-                  "block text-sm",
-                  status === value ? "text-gray-300" : "text-gray-600",
-                )}
-              >
+              {status === value && (
+                <span aria-hidden className="absolute inset-x-4 bottom-0 h-0.5 bg-ink" />
+              )}
+              <span className="block text-sm">
                 {value ? STATUS[value].label : "All requests"}
               </span>
-              <span className="mt-1 block text-2xl font-semibold tabular-nums">
+              <span className="mt-1 block font-serif text-4xl leading-none tabular-nums text-ink">
                 {count ?? "–"}
               </span>
             </button>
@@ -263,7 +246,7 @@ function Dashboard() {
           maxLength={100}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search the guest's words, or a room number"
-          className="min-h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-base text-gray-900 placeholder:text-gray-400 sm:max-w-md"
+          className="min-h-11 w-full rounded-full border border-line-strong bg-card px-5 text-base text-ink placeholder:text-ink-faint sm:max-w-md"
         />
       </label>
 
@@ -287,17 +270,17 @@ function Dashboard() {
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-32 animate-pulse rounded-2xl bg-gray-100"
+                className="h-32 animate-pulse rounded-2xl bg-line/70"
               />
             ))}
           </div>
         ) : requests.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-gray-300 p-6 text-sm text-gray-500">
+          <Empty>
             {q || status ? "No requests match." : "No guest requests yet."}
-          </p>
+          </Empty>
         ) : (
           <>
-            <ul className="grid gap-3">
+            <ul className="divide-y divide-line border-y border-line">
               {requests.map((request) => (
                 <RequestRow key={request.id} request={request} />
               ))}
@@ -327,9 +310,9 @@ function RequestRow({ request }: { request: GuestRequest }) {
   const suggested = request.suggestion?.items ?? [];
 
   return (
-    <li className="rounded-2xl border border-gray-200 bg-white p-5">
+    <li className="py-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-gray-500">
+        <p className="text-xs text-ink-muted">
           #{request.id} · {formatTime(request.created_at)} ·{" "}
           {request.room_hint
             ? `Room field: ${request.room_hint}`
@@ -345,27 +328,27 @@ function RequestRow({ request }: { request: GuestRequest }) {
         </span>
       </div>
 
-      <blockquote className="mt-2 font-editorial text-lg italic leading-snug text-gray-700">
+      <blockquote className="mt-2 font-serif text-xl italic leading-snug text-ink">
         “{request.raw_text}”
       </blockquote>
 
-      <div className="mt-3 text-sm leading-relaxed text-gray-600">
+      <div className="mt-3 text-sm leading-relaxed text-ink-soft">
         <Outcome request={request} />
       </div>
 
       {suggested.length > 0 && request.status !== "processed" && (
         <details className="mt-3 text-sm">
-          <summary className="cursor-pointer select-none font-medium text-gray-700">
+          <summary className="cursor-pointer select-none font-medium text-ink-soft">
             AI suggestion
           </summary>
-          <ul className="mt-2 grid gap-1.5 text-gray-600">
+          <ul className="mt-2 grid gap-1.5 text-ink-soft">
             {suggested.map((item, i) => (
               <li key={i}>
-                <span className="font-medium capitalize text-gray-900">
+                <span className="font-medium capitalize text-ink">
                   {item.kind}:
                 </span>{" "}
                 {item.text}{" "}
-                <span className="text-gray-400">from “{item.quote}”</span>
+                <span className="text-ink-muted">from “{item.quote}”</span>
               </li>
             ))}
           </ul>
@@ -382,7 +365,7 @@ function Outcome({ request }: { request: GuestRequest }) {
   if (request.status === "needs_review") {
     return (
       <p>
-        <span className="font-medium text-gray-900">Why it's in review: </span>
+        <span className="font-medium text-ink">Why it's in review: </span>
         {request.review_reason ?? "Flagged for review."}
       </p>
     );
@@ -399,21 +382,21 @@ function Outcome({ request }: { request: GuestRequest }) {
     <>
       {request.status === "resolved" && request.review_reason && (
         <p className="mb-2">
-          <span className="font-medium text-gray-900">Reviewed because: </span>
+          <span className="font-medium text-ink">Reviewed because: </span>
           {request.review_reason}
         </p>
       )}
       <ul className="grid gap-1.5">
         {request.outcome.map((item, i) => (
           <li key={i} className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-medium capitalize text-gray-900">
+            <span className="font-medium capitalize text-ink">
               {item.kind} · Room {item.room_number}
             </span>
-            <span className={cx(item.done && "text-gray-400 line-through")}>
+            <span className={cx(item.done && "text-ink-muted line-through")}>
               {item.text}
             </span>
             {item.done && (
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-ink-muted">
                 {item.kind === "task" ? "done" : "archived"}
               </span>
             )}

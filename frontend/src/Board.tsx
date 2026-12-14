@@ -1,22 +1,42 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { Room, RoomStatus } from "./api";
 import { useReviewQueue, useRooms } from "./queries";
 import { ReviewQueue } from "./ReviewQueue";
 import { RoomSheet } from "./RoomSheet";
-import { ArrowRightIcon, Button, CARD_BORDER, cx, Eyebrow, Logo, StatusPill } from "./ui";
+import {
+  ArrowRightIcon,
+  Button,
+  cx,
+  Empty,
+  ErrorPanel,
+  Masthead,
+  STATUS,
+  StatusMark,
+  TextLink,
+} from "./ui";
 
-// In lifecycle order, so a card moves left to right as the room goes round.
-const COLUMNS: { status: RoomStatus; label: string; empty: string }[] = [
-  { status: "occupied", label: "Occupied", empty: "No guests in their rooms right now." },
-  { status: "dirty", label: "Dirty", empty: "No rooms to clean. Nice work." },
-  { status: "ready", label: "Ready", empty: "No rooms ready yet." },
+// In lifecycle order: a room goes round this loop, so the board is drawn as one.
+const COLUMNS: { status: RoomStatus; hint: string; empty: string }[] = [
+  { status: "occupied", hint: "Guest in the room. Check out when they leave.", empty: "No guests in right now." },
+  { status: "dirty", hint: "Empty and waiting for a cleaner.", empty: "No rooms to clean. Nice work." },
+  { status: "ready", hint: "Clean and waiting for the next guest.", empty: "No rooms ready yet." },
 ];
 
 const TODAY = new Date().toLocaleDateString(undefined, {
-  weekday: "short",
+  weekday: "long",
   day: "numeric",
-  month: "short",
+  month: "long",
 });
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The board's headline, as one sentence. */
+function headline(rooms: Room[]): string {
+  const toClean = rooms.filter((r) => r.status === "dirty").length;
+  const arriving = rooms.filter((r) => r.arriving_today).length;
+  const clean = toClean === 0 ? "Every room is clean" : `${plural(toClean, "room", "rooms")} to clean`;
+  return arriving === 0 ? `${clean}.` : `${clean}, ${plural(arriving, "guest", "guests")} arriving.`;
+}
 
 export function Board() {
   const rooms = useRooms();
@@ -27,61 +47,33 @@ export function Board() {
   const [reviewOpen, setReviewOpen] = useState(false);
 
   const byStatus = (status: RoomStatus) => rooms.data?.filter((r) => r.status === status) ?? [];
-  const toClean = byStatus("dirty").length;
-  const arriving = rooms.data?.filter((r) => r.arriving_today).length ?? 0;
   const reviewCount = review.data?.length ?? 0;
 
   return (
     <div className="min-h-dvh pb-16">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-6">
-        <a href="/" className="flex items-center gap-2.5">
-          <Logo />
-          <span className="text-lg font-semibold text-gray-900">Housekeeping</span>
-        </a>
-        <span className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-medium text-gray-600">
-          The Linden · {TODAY}
-        </span>
-      </header>
+      <Masthead subtitle="Housekeeping">
+        <TextLink href="/admin">Requests</TextLink>
+        <TextLink href="/guest">
+          Guest page
+          <ArrowRightIcon className="hidden h-4 w-4 sm:block" />
+        </TextLink>
+      </Masthead>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <Eyebrow>Today</Eyebrow>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-gray-900 text-balance md:text-4xl">
-              Rooms
-            </h1>
-            <p className="mt-1 text-sm text-gray-600">
-              {rooms.data
-                ? `${toClean} to clean · ${arriving} ${arriving === 1 ? "guest" : "guests"} arriving today`
-                : " "}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <a
-              href="/admin"
-              className="inline-flex min-h-11 items-center rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-            >
-              All guest requests
-            </a>
-            <a
-              href="/guest"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-            >
-              Try a guest request
-              <ArrowRightIcon className="h-4 w-4" />
-            </a>
-          </div>
-        </div>
+        <p className="mt-7 text-sm text-ink-muted">{TODAY}</p>
+        <h1 className="mt-1 max-w-2xl font-serif text-[2rem] leading-[1.15] text-ink text-balance md:text-5xl">
+          {rooms.data ? headline(rooms.data) : "Today's rooms"}
+        </h1>
 
         {reviewCount > 0 && (
-          <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-gray-950 px-4 py-3 text-sm text-gray-200">
-            <span>
-              <span className="font-semibold text-white">
-                {reviewCount} guest {reviewCount === 1 ? "request" : "requests"}
+          <div className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-ink bg-card py-3 pl-5 pr-3">
+            <p className="text-sm leading-snug text-ink-soft">
+              <span className="font-serif text-lg italic text-ink">
+                {plural(reviewCount, "guest request", "guest requests")}
               </span>{" "}
               {reviewCount === 1 ? "needs" : "need"} review
-            </span>
-            <Button variant="onDark" onClick={() => setReviewOpen(true)}>
+            </p>
+            <Button className="shrink-0" onClick={() => setReviewOpen(true)}>
               Review
             </Button>
           </div>
@@ -96,33 +88,44 @@ export function Board() {
         )}
       </div>
 
+      {/* On a phone the lifecycle is the filter: tap a stage to see its rooms. */}
       <nav
         aria-label="Room status"
-        className="sticky top-0 z-30 mt-5 border-b border-gray-100 bg-white/90 backdrop-blur lg:hidden"
+        className="sticky top-0 z-30 mt-6 border-b border-line bg-paper/90 backdrop-blur lg:hidden"
       >
-        <ul className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-2.5 sm:px-6">
-          {COLUMNS.map(({ status, label }) => (
-            <li key={status}>
-              <button
-                type="button"
-                aria-pressed={tab === status}
-                onClick={() => setTab(status)}
-                className={cx(
-                  "min-h-11 rounded-full px-4 text-sm transition-colors",
-                  tab === status
-                    ? "bg-gray-900 text-white"
-                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
-                )}
-              >
-                {label}
-                {rooms.data && ` · ${byStatus(status).length}`}
-              </button>
-            </li>
+        <ul className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2 sm:px-6">
+          {COLUMNS.map(({ status }, i) => (
+            <Fragment key={status}>
+              {i > 0 && (
+                <li aria-hidden className="text-ink-faint">
+                  <ArrowRightIcon className="h-3.5 w-3.5" />
+                </li>
+              )}
+              <li className="flex-1">
+                <button
+                  type="button"
+                  aria-pressed={tab === status}
+                  onClick={() => setTab(status)}
+                  className={cx(
+                    "flex min-h-14 w-full flex-col items-start justify-center rounded-2xl px-3 transition-colors",
+                    tab === status ? "bg-card text-ink ring-1 ring-ink" : "text-ink-muted hover:bg-ink/5",
+                  )}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <StatusMark status={status} className="h-3.5 w-3.5" />
+                    <span className="font-serif text-2xl leading-none tabular-nums">
+                      {rooms.data ? byStatus(status).length : "–"}
+                    </span>
+                  </span>
+                  <span className="mt-1 text-xs font-medium">{STATUS[status].label}</span>
+                </button>
+              </li>
+            </Fragment>
           ))}
         </ul>
       </nav>
 
-      <main className="mx-auto mt-5 max-w-6xl px-4 sm:px-6 lg:mt-8">
+      <main className="mx-auto mt-5 max-w-6xl px-4 sm:px-6 lg:mt-10">
         {rooms.isError && !rooms.data ? (
           <ErrorPanel
             message={`We couldn't load the rooms. ${rooms.error.message}`}
@@ -130,29 +133,25 @@ export function Board() {
             retrying={rooms.isFetching}
           />
         ) : (
-          <div className="grid gap-4 lg:grid-cols-3">
-            {COLUMNS.map(({ status, label, empty }) => (
+          <div className="grid lg:grid-cols-3 lg:gap-12">
+            {COLUMNS.map(({ status, hint, empty }, i) => (
               <section
                 key={status}
-                aria-label={label}
-                className={cx(status !== tab && "hidden", "lg:block")}
+                aria-labelledby={`col-${status}`}
+                className={cx("relative", status !== tab && "hidden", "lg:block")}
               >
-                <Eyebrow className="hidden lg:block">
-                  {label}
-                  {rooms.data && ` · ${byStatus(status).length}`}
-                </Eyebrow>
-                <div className="grid gap-3 lg:mt-3">
+                <ColumnHeader status={status} count={rooms.data ? byStatus(status).length : undefined} last={i === 2} />
+                <p className="text-sm text-ink-muted lg:mt-1">{hint}</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                   {rooms.isPending ? (
-                    [0, 1, 2].map((i) => (
-                      <div key={i} className="h-[72px] animate-pulse rounded-xl bg-gray-100" />
+                    [0, 1, 2].map((n) => (
+                      <div key={n} className="h-[76px] animate-pulse rounded-l-full rounded-r-2xl bg-line/70" />
                     ))
                   ) : byStatus(status).length === 0 ? (
-                    <p className="rounded-2xl border border-dashed border-gray-300 p-6 text-sm text-gray-500">
-                      {empty}
-                    </p>
+                    <Empty className="sm:col-span-2 lg:col-span-1">{empty}</Empty>
                   ) : (
                     byStatus(status).map((room) => (
-                      <RoomCard key={room.number} room={room} onOpen={() => setOpenRoom(room.number)} />
+                      <RoomFob key={room.number} room={room} onOpen={() => setOpenRoom(room.number)} />
                     ))
                   )}
                 </div>
@@ -160,6 +159,8 @@ export function Board() {
             ))}
           </div>
         )}
+
+        <p className="mt-10 text-center text-xs text-ink-muted">The board updates by itself every few seconds.</p>
       </main>
 
       <RoomSheet roomNumber={openRoom} onClose={() => setOpenRoom(null)} />
@@ -168,66 +169,71 @@ export function Board() {
   );
 }
 
+/**
+ * Column title from lg up (on a phone the nav names the stage; the hidden heading still labels
+ * the section for screen readers). An arrow in the gutter points to the next stage. */
+function ColumnHeader({ status, count, last }: { status: RoomStatus; count?: number; last: boolean }) {
+  return (
+    <div className="hidden items-baseline gap-3 border-b border-ink pb-3 lg:flex">
+      <StatusMark status={status} className="h-4 w-4 self-center" />
+      <h2 id={`col-${status}`} className="font-serif text-3xl text-ink">
+        {STATUS[status].label}
+      </h2>
+      <span className="ml-auto font-serif text-3xl tabular-nums text-ink-muted">{count ?? "–"}</span>
+      {!last && (
+        <span aria-hidden className="absolute -right-9 top-2 text-ink-faint">
+          <ArrowRightIcon className="h-5 w-5" />
+        </span>
+      )}
+    </div>
+  );
+}
+
 function summary(room: Room): string {
   if (room.status === "dirty") {
     const cleaning = room.tasks.find((t) => t.kind === "cleaning");
-    return `Cleaning · ${cleaning?.assignee ? `Assigned to ${cleaning.assignee.name}` : "Unassigned"}`;
+    return cleaning?.assignee ? `${cleaning.assignee.name} is cleaning` : "No cleaner yet";
   }
-  return room.status === "ready" ? "Clean and ready to let" : "Guest in room";
+  return room.status === "ready" ? "Clean, ready to let" : "Guest in room";
 }
 
-function RoomCard({ room, onOpen }: { room: Room; onOpen: () => void }) {
+/** A room, drawn as a hotel key fob: a rounded end with a punched hole, then the number. */
+function RoomFob({ room, onOpen }: { room: Room; onOpen: () => void }) {
   const requests = room.tasks.filter((t) => t.kind === "guest_request").length;
+  const s = STATUS[room.status];
   return (
     <button
       type="button"
       onClick={onOpen}
       className={cx(
-        "w-full rounded-xl border bg-white px-4 py-3 text-left transition-colors hover:bg-gray-50",
-        CARD_BORDER[room.status],
+        "flex min-h-[76px] w-full items-center gap-4 rounded-l-full rounded-r-2xl border bg-card py-3 pl-5 pr-4 text-left transition-colors hover:bg-white",
+        s.line,
       )}
     >
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-base font-semibold text-gray-900">Room {room.number}</span>
-        <StatusPill status={room.status} />
-      </div>
-      <p className="mt-1.5 text-sm text-gray-600">{summary(room)}</p>
-      {(room.arriving_today || requests > 0) && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {room.arriving_today && (
-            <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white">
-              Arriving today
-            </span>
-          )}
-          {requests > 0 && (
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">
-              {requests} guest {requests === 1 ? "request" : "requests"}
-            </span>
-          )}
-        </div>
-      )}
+      <span aria-hidden className="h-3.5 w-3.5 shrink-0 rounded-full border border-line-strong bg-paper" />
+      <span className="font-serif text-[2.1rem] leading-none tabular-nums text-ink">
+        <span className="sr-only">Room </span>
+        {room.number}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5 text-sm text-ink-soft">
+          <StatusMark status={room.status} className="h-3.5 w-3.5" />
+          <span className="sr-only">{s.label}: </span>
+          {summary(room)}
+        </span>
+        {(room.arriving_today || requests > 0) && (
+          <span className="mt-1.5 flex flex-wrap gap-1.5">
+            {room.arriving_today && (
+              <span className="rounded-full bg-ink px-2 py-0.5 text-xs text-paper">Arriving today</span>
+            )}
+            {requests > 0 && (
+              <span className="rounded-full border border-line-strong px-2 py-0.5 text-xs text-ink-soft">
+                {plural(requests, "request", "requests")}
+              </span>
+            )}
+          </span>
+        )}
+      </span>
     </button>
-  );
-}
-
-export function ErrorPanel({
-  message,
-  onRetry,
-  retrying,
-}: {
-  message: string;
-  onRetry: () => void;
-  retrying: boolean;
-}) {
-  return (
-    <div
-      role="alert"
-      className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-    >
-      <span>{message}</span>
-      <Button variant="secondary" onClick={onRetry} pending={retrying}>
-        Try again
-      </Button>
-    </div>
   );
 }
