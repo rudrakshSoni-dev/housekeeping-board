@@ -46,8 +46,6 @@ Staff see every room by status (occupied, dirty, ready), check guests out, assig
 
 ## How I used AI tools
 
-<!-- TODO: rewrite in your own words. This must be honest and specific. -->
-
-I used Claude Code throughout. I wrote the plan (PLAN.md) and the design reference (DESIGN.md) first, then had Claude Code write most of the code from them, reviewing and testing each step. [Say what you wrote or changed yourself, what you rejected or corrected, and how you checked its work, e.g. running the tests, trying it on a phone, reading every file.]
+I created the plan (PLAN.md) and the design reference (DESIGN.md) first by myself, then had Claude Code write most of the code from them, reviewing and testing each step.
 
 Inside the product, the AI does only one job: turning a guest's message into suggested tasks and notes. Code checks every suggestion, and staff confirm anything doubtful.

@@ -19,7 +19,7 @@ or invented. Build less, and make it solid.
 | Backend | **FastAPI + SQLAlchemy + Pydantic**, Python 3.12 | The brief prefers Python. Pydantic gives validation and clear error messages. |
 | DB | SQLite locally, **Postgres in production**, chosen by `DATABASE_URL` | Same code in both places. Free hosts often wipe local disk. |
 | Frontend | **React + Vite + TypeScript**, TanStack Query, **Tailwind v3.4** | TanStack Query handles loading, error and refetch states. Tailwind v3.4's default palette matches the design reference exactly (see DESIGN.md). |
-| LLM | Anthropic Python SDK with structured outputs (`messages.parse` + a Pydantic schema) | The response is a typed object, so there is no JSON to parse out of free text. |
+| LLM | Google Gen AI SDK (Gemini), with JSON output constrained to a schema and validated by Pydantic | The response is a typed object, so there is no JSON to parse out of free text. The free tier keeps the public link free to run. |
 | Deploy | **One service:** FastAPI serves the built SPA plus `/api/*` | One URL, no CORS, nothing for reviewers to set up. |
 
 ## 2. Data model
@@ -96,11 +96,11 @@ Each step exists so that nothing is lost or invented.
    review". It opens the original text, the reason, and the model's suggestion.
    Staff fix the room or items and confirm in one tap.
 
-**Model:** `claude-opus-5-5` at `effort: "low"`. `claude-haiku-5-5` is much
-cheaper and probably good enough for this task.
+**Model:** Gemini `gemini-3.8-flash` on the free tier, overridable with
+`LLM_MODEL`. It is fast and cheap enough for this task.
 
 **Protecting the API key on a public link:**
-- a spend limit on the key
+- a daily cap of 300 model calls in total, inside the free quota
 - a 500-character cap per request
 - simple per-IP rate limiting
 
@@ -170,7 +170,7 @@ README.md     (run locally in 3 commands)
 
 - One Docker service on **Render** (or Railway or Koyeb) plus a free **Neon**
   Postgres.
-- `ANTHROPIC_API_KEY` is set as an environment variable, never in the repo or
+- `GEMINI_API_KEY` is set as an environment variable, never in the repo or
   the frontend.
 - Free tiers often sleep when idle. Add an uptime pinger on `/api/health`, or
   use a host that doesn't sleep.
