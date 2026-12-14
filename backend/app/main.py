@@ -66,4 +66,6 @@ if STATIC_DIR.is_dir():
         file = (STATIC_DIR / path).resolve()
         if path and file.is_file() and file.is_relative_to(STATIC_DIR.resolve()):
             return FileResponse(file)
-        return FileResponse(STATIC_DIR / "index.html")
+        # Browsers must check for a new index.html on every visit, or after a deploy they keep
+        # showing the old page and its old scripts. The scripts themselves have hashed names.
+        return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
